@@ -12,7 +12,7 @@ export function Sheep() {
   const { raycaster } = useThree();
   const intersects = raycaster.intersectObjects(clonedScene.children);
 
-  // 포인터가 닿은 양은 "검은 양(blcklamb)"으로 변하며 은은한 오로라 빛을 낸다.
+  // 포인터가 닿은 양은 "깜냥(blcklamb)"으로 변하며 은은한 오로라 빛을 낸다.
   for (const intersect of intersects) {
     if (intersect.object.name.includes("Fur")) {
       const firstObj = intersect.object as Mesh;

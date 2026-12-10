@@ -5,10 +5,14 @@ import { MathUtils, Mesh } from "three";
 
 export function MovingModel({
   index,
+  selected,
+  enter,
   z,
   speed,
 }: {
   index: number;
+  selected: number | null;
+  enter: (index: number) => void;
   z: number;
   speed: number;
 }) {
@@ -32,6 +36,27 @@ export function MovingModel({
 
   // useFrame은 초당 60번 실행됩니다.
   useFrame((state, dt) => {
+    if (selected !== null) {
+      if (selected !== index) {
+        ref.current.scale.multiplyScalar(Math.exp(-dt * 6));
+        return;
+      }
+      const k = 1 - Math.exp(-dt * 4);
+      ref.current.position.lerp(
+        camera.position
+          .clone()
+          .add(
+            camera
+              .getWorldDirection(camera.position.clone())
+              .multiplyScalar(1.35),
+          ),
+        k,
+      );
+      ref.current.rotation.x *= 1 - k;
+      ref.current.rotation.y *= 1 - k;
+      ref.current.rotation.z *= 1 - k;
+      return;
+    }
     // X 위치를 반응형으로 만들고, Y축으로 천천히 객체를 스크롤하며, Z축을 따라 분배합니다.
     // dt는 델타로, 이 프레임과 이전 프레임 사이의 시간입니다. 화면 새로고침 속도와 독립적이게 하기 위해 사용할 수 있습니다.
     // dt를 0.1로 제한하여 사용자가 탭을 변경하는 동안 누적되지 않고 단순히 멈추도록 합니다.
@@ -40,7 +65,7 @@ export function MovingModel({
         ref.current.position.set(
           index === 0 ? 0 : data.x * width,
           (data.y += dt * speed),
-          -z
+          -z,
         );
       }
     // 객체를 회전시킵니다.
@@ -48,7 +73,7 @@ export function MovingModel({
       ref.current.rotation.set(
         (data.rX += dt / data.spin),
         Math.sin(index * 1000 + state.clock.elapsedTime / 10) * Math.PI,
-        (data.rZ += dt / data.spin)
+        (data.rZ += dt / data.spin),
       );
     }
     // 지정된 높이 이상을 올라갔다면(화면 밖으로 벗어나간 다음 그 이상) 다시 아래로 위치를 변경합니다.
@@ -56,7 +81,21 @@ export function MovingModel({
       data.y = -(height * (index === 0 ? 4 : 1));
   });
   return (
-    <mesh ref={ref}>
+    <mesh
+      ref={ref}
+      onClick={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "";
+        enter(index);
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = "";
+      }}
+    >
       <Sheep />
     </mesh>
   );
