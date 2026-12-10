@@ -151,3 +151,19 @@ html.route-loading .route-loading-cursor {
     box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
   }
 }
+
+.ranch-flight {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  color: #eeeaff;
+  background: radial-gradient(#fff9 1px,transparent 1.3px) 0 0 / 107px 113px,
+    radial-gradient(#acbcff88 1px,transparent 1.4px) 23px 15px / 79px 87px,
+    radial-gradient(ellipse at center,#343366,#080b20);
+}
+.ranch-flight span {font-size: 62px;animation: ranchDrift 1.7s ease-in-out infinite alternate}
+@keyframes ranchDrift {to {transform: translateY(-15px) rotate(12deg)}}

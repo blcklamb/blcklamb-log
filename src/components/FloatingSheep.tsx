@@ -2,15 +2,14 @@
 
 import { Environment, OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import {
-  Bloom,
-  EffectComposer,
-  Vignette,
-} from "@react-three/postprocessing";
+import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { MovingModel } from "./MovingModel";
 import { MovingUfo } from "./MovingUfo";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { soundtrack } from "@/lib/play/sound";
 
+import Flight from "./Flight";
 const SPACE = "#05060d";
 
 export function FloatingSheep() {
@@ -18,10 +17,48 @@ export function FloatingSheep() {
   const easing = (x: number) => Math.sqrt(1 - Math.pow(x - 1, 2));
   const [speed, setSpeed] = useState(1);
 
+  const router = useRouter();
+  const [selected, select] = useState<number | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const pending = useRef(false);
+  const [audio] = useState(soundtrack);
+  function enter(i: number) {
+    if (pending.current) return;
+    pending.current = true;
+    select(i);
+    router.prefetch("/play");
+    try {
+      if (
+        !JSON.parse(localStorage.getItem("blcklamb.ranch.v1") || "{}").muted
+      ) {
+        audio.start();
+        audio.baa();
+      }
+    } catch {}
+  }
+  useEffect(() => {
+    if (selected === null) return;
+    const timer = setTimeout(() => {
+      setWaiting(true);
+      router.push("/play");
+    }, 1200);
+    return () => {
+      clearTimeout(timer);
+      audio.stop();
+    };
+  }, [selected, router, audio]);
   return (
-    <div className="relative h-screen bg-ink-950">
+    <div
+      className={
+        "relative h-screen bg-ink-950 " + (selected !== null ? "z-[70]" : "")
+      }
+    >
+      {waiting && <Flight />}
       {/* 속도 컨트롤: 세로 슬라이더 + 라벨 */}
-      <div className="absolute right-4 top-1/2 z-30 -translate-y-1/2 md:right-6">
+      <div
+        hidden={selected !== null}
+        className="absolute right-4 top-1/2 z-30 -translate-y-1/2 md:right-6"
+      >
         <div className="flex flex-col items-center gap-3">
           <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-500">
             speed
@@ -66,13 +103,15 @@ export function FloatingSheep() {
           <MovingModel
             key={i}
             index={i}
+            selected={selected}
+            enter={enter}
             z={Math.round(easing(i / COUNT) * 80)}
             speed={speed}
           />
         ))}
 
         {/* 양 떼 사이를 가로질러 비행하는 UFO 한 대 */}
-        <MovingUfo z={26} />
+        {selected === null && <MovingUfo z={26} />}
 
         <Environment preset="night" />
 
@@ -87,6 +126,13 @@ export function FloatingSheep() {
         </EffectComposer>
       </Canvas>
 
+      {selected !== null && (
+        <div
+          className="pointer-events-none absolute inset-0 bg-ink-950 animate-[fade-in_0.35s_0.88s_both]"
+          style={{ animationName: "ranchFade" }}
+        />
+      )}
+      <style>{`@keyframes ranchFade{from{opacity:0}to{opacity:1}}`}</style>
       {/* 하단으로 자연스럽게 이어지는 페이드 */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink-950 to-transparent" />
     </div>

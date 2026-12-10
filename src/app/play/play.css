@@ -1,0 +1,463 @@
+.ranch {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background:
+    radial-gradient(ellipse 48% 25% at 78% 18%, #3c589355, transparent),
+    radial-gradient(ellipse 53% 34% at 18% 31%, #67388788, transparent),
+    linear-gradient(166deg, #04081e 8%, #1c214e 38%, #0b1433 55%, #05091a);
+  color: #fff;
+  isolation: isolate;
+}
+.ranchTop,
+.ranch footer,
+.flight,
+.veil,
+.award,
+.warning {
+  position: absolute;
+  z-index: 2;
+}
+.ranchTop {
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(18px, 3vw, 48px);
+  background: linear-gradient(#080f295e, transparent);
+  pointer-events: none;
+}
+.ranch small {
+  display: block;
+  color: #b8f6e5;
+  font: bold 11px monospace;
+  letter-spacing: 0.19em;
+  margin-bottom: 6px;
+}
+.ranch h1,
+.ranch h2 {
+  font-size: clamp(22px, 2vw, 32px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  text-shadow: 0 1px 6px #1116;
+}
+.ranch em {
+  font: 16px monospace;
+  color: #e5ffec;
+  margin-left: 8px;
+}
+.ranch button,
+.ranch a,
+.ranch footer div,
+.award,
+.ranch footer strong {
+  border: 1px solid #fff3;
+  background: #101935db;
+  border-radius: 28px;
+  padding: 10px 17px;
+  font-size: 13px;
+  backdrop-filter: blur(10px);
+}
+.ranch button:hover,
+.ranch a:hover {
+  background: #334065;
+}
+.actions,
+.ranch footer div {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+.ranch footer,
+.award,
+.warning {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.ranch footer {
+  bottom: 5%;
+  font-size: 12px;
+  text-shadow: 0 1px 5px #171538;
+}
+.ranch footer div {
+  gap: 20px;
+  padding: 13px 22px;
+}
+.ranch footer strong {
+  display: inline-block;
+  margin-bottom: 10px;
+}
+.ranch kbd {
+  color: #abffe8;
+  font-weight: bold;
+}
+.award {
+  top: 16%;
+  padding: 14px 36px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.award small {
+  color: #ffe3a1;
+}
+.warning {
+  bottom: 16%;
+  background: #522;
+  padding: 5px;
+}
+.veil,
+.flight {
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: #050b21a6;
+  backdrop-filter: blur(7px);
+}
+.flight {
+  text-align: center;
+  gap: 22px;
+  background: radial-gradient(ellipse at center, #343366, #080b20);
+  justify-items: center;
+}
+.flight span {
+  font-size: 62px;
+  animation: drift 2s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translateY(-16px) rotate(12deg);
+  }
+}
+.ranch section {
+  width: min(92vw, 540px);
+  max-height: 80dvh;
+  overflow: auto;
+  padding: 30px;
+  background: #121b34;
+  border: 1px solid #ffffff30;
+  border-radius: 24px;
+}
+.ranch h3 {
+  margin: 26px 0 8px;
+  color: #abffe8;
+  font-weight: bold;
+}
+.ranch h2 {
+  margin-bottom: 20px;
+}
+.ranch .close {
+  float: right;
+}
+.ranch .entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #fff1;
+  font-size: 13px;
+  color: #cdd6ed;
+}
+.entry b {
+  color: white;
+}
+.entry progress {
+  height: 6px;
+  accent-color: #9affdf;
+  margin-left: auto;
+  width: 35%;
+}
+@media (max-width: 850px) {
+  .ranch footer div {
+    white-space: normal;
+    flex-wrap: wrap;
+    width: 90vw;
+    justify-content: center;
+    gap: 8px;
+  }
+  .ranch button,
+  .ranch a {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .ranchTop {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .ranch footer {
+    background: #111b35cc;
+    border-radius: 30px;
+    padding: 10px;
+  }
+}
+.ranch .credits {
+  margin-top: 24px;
+  font-size: 11px;
+  color: #b9c7e5;
+}
+.ranch .credits a {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.ranch .bookTabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.ranch .bookTabs [aria-pressed="true"] {
+  background: #b1f8db;
+  color: #12223c;
+  font-weight: 700;
+}
+.ranch .expert p {
+  color: #b9c9e5;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 5px 0;
+}
+.ranch .expert b {
+  font-size: 15px;
+}
+.ranch .expert button {
+  white-space: nowrap;
+  color: #aafde2;
+}
+.ranch .expert button:disabled {
+  border: none;
+  color: #a4b0ce;
+  padding: 0;
+  background: none;
+}
+.trialHud {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 28px;
+  background: #0b163ddb;
+  padding: 8px 20px;
+  color: #ffefa3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.trialHud span {
+  display: inline-block;
+  font-size: 26px;
+  line-height: 1;
+}
+
+/* The dust sits behind the transparent WebGL canvas and never covers the HUD. */
+.ranch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    url("/space-dust.svg") center / cover,
+    radial-gradient(ellipse at 64% 27%, #87adff24, transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0.74;
+}
+.ranch .settingsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.ranch .settingsRow + .settingsRow {
+  border-top: 1px solid #fff2;
+  padding-top: 18px;
+  justify-content: space-between;
+}
+.ranch .danger {
+  color: #ffb7bb;
+  border-color: #ff939759;
+  background: #51263885;
+}
+.ranch .danger:hover {
+  background: #76384a;
+}
+.resetText {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #d1d9ed;
+  word-break: keep-all;
+}
+.touchControls {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  padding: 0 max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  --size: clamp(108px, min(33vw, 36dvh), 158px);
+}
+.joystick,
+.ranch .pad button {
+  touch-action: none;
+  pointer-events: auto;
+  border-radius: 50%;
+  border: 1px solid #e2eeff66;
+  display: grid;
+  place-items: center;
+  background: #111c3aab;
+  backdrop-filter: blur(7px);
+  box-shadow:
+    inset 0 1px 4px #ffffff26,
+    0 4px 18px #08153233;
+}
+.joystick {
+  width: var(--size);
+  height: var(--size);
+  position: relative;
+}
+.joystick:before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed #fff5;
+  border-radius: 50%;
+}
+.joystick span {
+  width: 40%;
+  height: 40%;
+  border: 1px solid #d2fff6;
+  border-radius: 50%;
+  background: linear-gradient(#c8fff2, #7cd1c4);
+  box-shadow: 0 4px 14px #050e2b60;
+  pointer-events: none;
+}
+.pad {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  align-items: center;
+  justify-items: center;
+}
+.ranch .pad button {
+  width: calc(var(--size) * 0.48);
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 12px;
+  align-content: center;
+  gap: 2px;
+  font-weight: 600;
+}
+.ranch .pad small {
+  margin: 0;
+  letter-spacing: 0;
+  font-size: 10px;
+}
+.ranch .pad .Space {
+  color: #0e3441;
+  background: #acfae5ed;
+  font-size: 15px;
+  font-weight: 800;
+}
+.ranch .pad [data-held="true"] {
+  background: #fff6c7;
+  color: #14284b;
+  transform: scale(0.94);
+}
+.ranch .pad [data-held="true"] small {
+  color: inherit;
+}
+.touchHint {
+  position: absolute;
+  bottom: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  background: #111b39dc;
+  border-radius: 24px;
+  padding: 8px 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ranch.touch .ranchTop {
+  padding: max(14px, env(safe-area-inset-top)) 14px 10px;
+  gap: 4px;
+}
+.ranch.touch .ranchTop h1 {
+  font-size: 17px;
+}
+.ranch.touch .ranchTop em {
+  font-size: 12px;
+  margin-left: 2px;
+}
+.ranch.touch .actions {
+  gap: 5px;
+}
+.ranch.touch .actions button {
+  min-height: 44px;
+  padding: 8px 11px;
+}
+.ranch.touch .trialHud {
+  max-width: 94vw;
+  white-space: normal;
+  font-size: 12px;
+  top: max(78px, 12%);
+  padding: 8px 14px;
+}
+.ranch.touch .award {
+  top: 24%;
+  pointer-events: none;
+}
+.ranch.touch section {
+  padding: 20px;
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+}
+.ranch.touch section button {
+  min-height: 44px;
+}
+.ranch.touch .entry {
+  font-size: 12px;
+  gap: 7px;
+}
+.ranch.touch .entry progress {
+  width: 28%;
+}
+.ranch.touch .entry b {
+  flex-shrink: 0;
+}
+.ranch.touch .veil {
+  z-index: 5;
+}
+@media (max-height: 500px) {
+  .ranch.touch .ranchTop small {
+    display: none;
+  }
+  .ranch.touch .trialHud {
+    top: 14px;
+    max-width: 42vw;
+  }
+  .ranch.touch .award {
+    top: 19%;
+    font-size: 14px;
+    padding: 7px 14px;
+  }
+  .touchHint {
+    bottom: 10%;
+  }
+  .touchControls {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
