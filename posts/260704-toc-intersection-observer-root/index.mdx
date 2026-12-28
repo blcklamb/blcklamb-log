@@ -31,7 +31,7 @@ hashTags: ["React", "IntersectionObserver", "web", "트러블슈팅"]
 - 에디터: 화면 안쪽의 특정 영역만 스크롤된다.
 - 뷰어: 페이지 전체가 스크롤된다.
 
-이때 `IntersectionObserver`를 사용했다. `IntersectionObserver`는 요소가 기준 영역에 들어오거나 벗어날 때 알려 주는 브라우저 기능이다. 이 기준 영역이 root이고, 지정하지 않으면 브라우저 화면이 기준이 된다.
+이때 [`IntersectionObserver`](https://developer.mozilla.org/ko/docs/Web/API/IntersectionObserver)를 사용했다. 요소가 기준 영역에 들어오거나 벗어날 때 알려 주는 브라우저 기능이다. 기준 영역은 [`root`](https://developer.mozilla.org/ko/docs/Web/API/IntersectionObserver/root)로 지정한다. 생략하면 브라우저 화면이 기준이 된다. [`rootMargin`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/rootMargin)으로 이 영역을 넓히거나 좁힐 수 있다.
 에디터에서는 안쪽 영역만 스크롤되므로, Heading이 보이는지도 그 영역을 기준으로 판단해야 한다. 그래서 스크롤되는 요소를 `scrollElement`로 받아 `IntersectionObserver`의 root에 넘겼다.
 
 ```tsx
@@ -43,13 +43,13 @@ const observer = new IntersectionObserver(callback, {
 headingElements.forEach((element) => observer.observe(element));
 ```
 
-callback에서는 화면에 보이는 제목 중 가장 위에 있는 것을 강조했다. 뷰어는 페이지 전체가 스크롤되므로 이 값을 넘겼다.
+callback에서는 화면에 보이는 제목 중 가장 위에 있는 것을 강조했다. 뷰어에서는 페이지 전체가 스크롤되므로 문서의 스크롤을 담당하는 요소인 [`document.scrollingElement`](https://developer.mozilla.org/en-US/docs/Web/API/Document/scrollingElement)를 넘겼다.
 
 ```tsx
 const scrollElement = () => document.scrollingElement;
 ```
 
-목차를 클릭하면 URL의 해시를 바꿨다.
+목차를 클릭하면 URL의 [해시](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)를 바꿨다.
 
 ```tsx
 const handleClickItem = () => {
@@ -80,7 +80,7 @@ useEffect(() => {
 
 ## 스크롤 위치를 직접 계산하기
 
-새로 만든 `useScrollSpy`는 관찰 결과를 별도로 모아 두지 않고, 스크롤할 때마다 Heading의 현재 위치를 읽어 강조할 항목을 정한다.
+새로 만든 `useScrollSpy`는 관찰 결과를 별도로 모아 두지 않고, 스크롤할 때마다 [`getBoundingClientRect()`](https://developer.mozilla.org/ko/docs/Web/API/Element/getBoundingClientRect)로 Heading의 현재 위치를 읽어 강조할 항목을 정한다.
 
 ```tsx
 // 스크롤이나 창 크기 변경이 있을 때, 프레임당 최대 한 번 실행된다.
@@ -150,7 +150,7 @@ const updateActiveHeading = () => {
   </tbody>
 </table>
 
-스크롤 이벤트는 짧은 시간에 여러 번 발생하므로 위치 계산은 `requestAnimationFrame`으로 묶어 프레임마다 한 번만 하도록 했다.
+스크롤 이벤트는 짧은 시간에 여러 번 발생한다. [`requestAnimationFrame`](https://developer.mozilla.org/ko/docs/Web/API/Window/requestAnimationFrame)으로 다음 화면 갱신 전에 위치를 계산하도록 예약했다. 이미 예약된 작업이 있으면 `rafId`를 확인해 중복 예약을 막았다.
 
 ```tsx
 const requestUpdate = () => {
@@ -159,7 +159,7 @@ const requestUpdate = () => {
 };
 ```
 
-보이는 영역을 구하는 함수에서는 페이지 전체가 스크롤되는 경우를 따로 처리했다.
+페이지 전체가 스크롤될 때는 화면 위쪽을 0으로 두고, 아래쪽은 [`window.innerHeight`](https://developer.mozilla.org/ko/docs/Web/API/Window/innerHeight)로 구했다.
 
 ```tsx
 const getScrollBounds = (scrollElement: HTMLElement | null) => {
@@ -199,7 +199,7 @@ scrollHeadingToTop({ heading, scrollElement, offset });
 스크롤이 두 번 일어나서 생긴 문제라면, 클릭하지 않았을 때는 정상이었어야 한다.
 callback이 몇 번 호출되는지 세어 봤다. 페이지 끝까지 스크롤하는 동안 `IntersectionObserver`가 전달한 변화는 **0건**이었다. 값이 어긋난 것이 아니라, 처음부터 아무 변화도 받지 못하고 있었다.
 
-callback에 들어오는 `rootBounds`로 관찰 영역의 크기를 확인했다. 화면 높이는 720px, 문서 높이는 3,518px이었다.
+callback에 들어오는 [`rootBounds`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserverEntry/rootBounds)로 관찰 영역의 크기를 확인했다. 화면 높이는 720px, 문서 높이는 3,518px이었다.
 
 <table>
   <thead>
@@ -275,7 +275,7 @@ PR에 적은 "모아 둔 값이 실제 화면과 어긋난다"는 설명은 이 
 
 ![문의하기를 클릭한 결과. 5월 코드는 자주 묻는 질문을, 7월 코드는 문의하기를 강조한다](/images/posts/260504-toc-intersection-observer-root/page-end-before-after.png)
 
-그래서 스크롤이 끝에 닿으면 마지막 Heading을 하이라이트하는 예외를 넣었다.
+그래서 스크롤이 끝에 닿으면 마지막 Heading을 하이라이트하는 예외를 넣었다. 스크롤한 거리와 보이는 영역의 높이를 더한 값이 전체 콘텐츠 높이인 [`scrollHeight`](https://developer.mozilla.org/ko/docs/Web/API/Element/scrollHeight)에 2px 이내로 가까워지면 끝에 닿았다고 봤다.
 
 ```tsx
 const hasReachedScrollableEnd = ({
