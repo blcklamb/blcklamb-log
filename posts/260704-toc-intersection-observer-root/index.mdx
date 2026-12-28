@@ -1,0 +1,306 @@
+---
+title: "목차 하이라이트는 왜 멈췄을까: IntersectionObserver의 root"
+description: 목차를 클릭해도 하이라이트 표시가 따라오지 않던 버그를 스크롤 계산 방식으로 고친 기록. 그리고 다시 재현해 보고서야 찾은 진짜 원인.
+postedAt: "2026-07-04"
+readTime: 9
+thumbnail: "/images/posts/260504-toc-intersection-observer-root/click-before-after.png"
+hashTags: ["React", "IntersectionObserver", "web", "트러블슈팅"]
+---
+
+> TL;DR
+> `IntersectionObserver`의 `root`에 `document.scrollingElement`를 넘기면, 화면이 아니라 스크롤과 함께 움직이는 `<html>`이 관찰 기준이 된다.
+> 스크롤해도 교차 상태가 바뀌지 않아 목차의 강조 표시가 멈춘다.
+> `root`를 `null`로 바꾸면 이 증상은 사라진다. 다만 다른 문제가 남아서, 스크롤 위치를 직접 계산하는 방식이 더 안전했다.
+
+문서 옆에 붙은 목차에서 항목을 클릭하면 본문은 그 제목으로 이동한다.
+그런데 목차의 하이라이트 표시는 따라오지 않고 엉뚱한 제목에 멈춰 있었다.
+
+![목차에서 문서 공유하기를 클릭한 결과. 수정 전에는 시작하기가, 수정 후에는 문서 공유하기가 강조된다](/images/posts/260504-toc-intersection-observer-root/click-before-after.png)
+
+2026년 5월에 이 버그를 고쳤고, 이 글을 쓰면서 당시 코드를 예시 문서에 붙여 다시 재현했다.
+캡처와 수치는 모두 이 예시를 Chromium에서 실행해 얻었다.
+
+그런데 다시 재현하고 보니, 당시 PR에 적어 둔 원인이 정확하지 않다는 것을 깨달았다.
+
+## 기존 구현
+
+목차(Table of Content)는 두 화면에서 함께 쓰는 컴포넌트였다. 그리고 Heading 2까지 목차로 표시된다.
+
+[각 화면의 특징]
+
+- 에디터: 화면 안쪽의 특정 영역만 스크롤된다.
+- 뷰어: 페이지 전체가 스크롤된다.
+
+이때 [`IntersectionObserver`](https://developer.mozilla.org/ko/docs/Web/API/IntersectionObserver)를 사용했다. 요소가 기준 영역에 들어오거나 벗어날 때 알려 주는 브라우저 기능이다. 기준 영역은 [`root`](https://developer.mozilla.org/ko/docs/Web/API/IntersectionObserver/root)로 지정한다. 생략하면 브라우저 화면이 기준이 된다. [`rootMargin`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/rootMargin)으로 이 영역을 넓히거나 좁힐 수 있다.
+에디터에서는 안쪽 영역만 스크롤되므로, Heading이 보이는지도 그 영역을 기준으로 판단해야 한다. 그래서 스크롤되는 요소를 `scrollElement`로 받아 `IntersectionObserver`의 root에 넘겼다.
+
+```tsx
+const observer = new IntersectionObserver(callback, {
+  root: scrollElement,
+  rootMargin: "-100px 0px -20% 0px",
+});
+
+headingElements.forEach((element) => observer.observe(element));
+```
+
+callback에서는 화면에 보이는 제목 중 가장 위에 있는 것을 강조했다. 뷰어에서는 페이지 전체가 스크롤되므로 문서의 스크롤을 담당하는 요소인 [`document.scrollingElement`](https://developer.mozilla.org/en-US/docs/Web/API/Document/scrollingElement)를 넘겼다.
+
+```tsx
+const scrollElement = () => document.scrollingElement;
+```
+
+목차를 클릭하면 URL의 [해시](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)를 바꿨다.
+
+```tsx
+const handleClickItem = () => {
+  window.location.hash = item.id;
+};
+```
+
+해시가 바뀌면 브라우저가 해당 Heading으로 이동한다. 뷰어에는 상단 고정 메뉴에 제목이 가려지지 않도록, 해시 변경을 감지해 80px 정도 여유를 두고 한 번 더 스크롤하는 코드도 있었다.
+원래 블록 링크(특정 위치로 이동할 수 있는 링크) 용이지만, Heading 클릭도 해시를 바꾸기 때문에 함께 실행됐다.
+
+```tsx
+useEffect(() => {
+  const blockId = getBlockIdFromHash(location.hash);
+  if (!blockId) return;
+  scrollToBlock(blockId, { container, offset: 80 });
+}, [location]);
+```
+
+## PR에 적은 원인
+
+스크롤을 일으키는 주체가 둘이었다. 그래서 PR에는 원인을 아래와 같이 정리했다.
+
+1. 해시가 바뀌면서 브라우저가 스크롤한다.
+2. 직접 작성한 이동 코드가 다시 스크롤한다.
+3. 그 사이 `IntersectionObserver`가 모아 둔 값이 실제 화면과 어긋난다.
+
+그럴듯했다. 이 진단에 따라 `IntersectionObserver`를 걷어내기로 했다.
+
+## 스크롤 위치를 직접 계산하기
+
+새로 만든 `useScrollSpy`는 관찰 결과를 별도로 모아 두지 않고, 스크롤할 때마다 [`getBoundingClientRect()`](https://developer.mozilla.org/ko/docs/Web/API/Element/getBoundingClientRect)로 Heading의 현재 위치를 읽어 강조할 항목을 정한다.
+
+```tsx
+// 스크롤이나 창 크기 변경이 있을 때, 프레임당 최대 한 번 실행된다.
+const updateActiveHeading = () => {
+  // 예약된 계산이 실행됐으니 비운다. 그래야 다음 스크롤에서 새로 예약할 수 있다.
+  rafId = null;
+
+  // 본문이 보이는 영역의 top과 bottom 좌표를 구한다, 스크롤 영역이 기준이 된다.
+  const bounds = getScrollBounds(scrollElement);
+  const visibleTop = bounds.top + scrollOffset;
+
+  // 지금 화면에 보이는 제목만 골라 담는다.
+  const visibleHeadings = headingElements
+    // 제목마다 현재 위치를 읽어 요소와 함께 묶는다. 위치는 브라우저 화면의 왼쪽 위가 기준
+    .map((heading) => ({ heading, rect: heading.getBoundingClientRect() }))
+    // 제목의 아래쪽이 기준선보다 아래에 있고, 위쪽이 영역의 끝보다 위에 있으면 보이는 것이다.
+    // 제목이 일부만 걸쳐 있어도 보이는 것으로 친다.
+    .filter(({ rect }) => rect.bottom > visibleTop && rect.top < bounds.bottom);
+
+  // 보이는 제목이 하나라도 있는 경우 가장 위의 것을 강조한다.
+  if (visibleHeadings.length > 0) {
+    const topMost = visibleHeadings.sort((a, b) => a.rect.top - b.rect.top)[0];
+    setActiveIdIfChanged(topMost.heading.id);
+    return;
+  }
+
+  // 긴 섹션의 중간이라 보이는 제목이 없으면, 마지막으로 지나온 제목을 유지한다.
+  const previous = headingElements
+    .filter((heading) => heading.getBoundingClientRect().top <= visibleTop)
+    .at(-1);
+
+  setActiveIdIfChanged(previous?.id ?? headingElements[0].id);
+};
+```
+
+예를 들어 기준선이 80px, 화면 아래쪽이 720px이면 이렇게 판단한다.
+
+<table>
+  <thead>
+    <tr>
+      <th>제목 위치 (위쪽 ~ 아래쪽)</th>
+      <th>판단</th>
+      <th>이유</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>30 ~ 60px</td>
+      <td>안 보임</td>
+      <td>고정 메뉴에 완전히 가려짐</td>
+    </tr>
+    <tr>
+      <td>60 ~ 90px</td>
+      <td>보임</td>
+      <td>아래쪽 일부가 메뉴 밖으로 나옴</td>
+    </tr>
+    <tr>
+      <td>400 ~ 430px</td>
+      <td>보임</td>
+      <td>화면 한가운데 있음</td>
+    </tr>
+    <tr>
+      <td>750 ~ 780px</td>
+      <td>안 보임</td>
+      <td>아직 화면 아래에 있음</td>
+    </tr>
+  </tbody>
+</table>
+
+스크롤 이벤트는 짧은 시간에 여러 번 발생한다. [`requestAnimationFrame`](https://developer.mozilla.org/ko/docs/Web/API/Window/requestAnimationFrame)으로 다음 화면 갱신 전에 위치를 계산하도록 예약했다. 이미 예약된 작업이 있으면 `rafId`를 확인해 중복 예약을 막았다.
+
+```tsx
+const requestUpdate = () => {
+  if (rafId !== null) return;
+  rafId = requestAnimationFrame(updateActiveHeading);
+};
+```
+
+페이지 전체가 스크롤될 때는 화면 위쪽을 0으로 두고, 아래쪽은 [`window.innerHeight`](https://developer.mozilla.org/ko/docs/Web/API/Window/innerHeight)로 구했다.
+
+```tsx
+const getScrollBounds = (scrollElement: HTMLElement | null) => {
+  if (isDocumentScroller(scrollElement)) {
+    return { top: 0, bottom: window.innerHeight };
+  }
+
+  const rect = scrollElement?.getBoundingClientRect();
+  return { top: rect?.top ?? 0, bottom: rect?.bottom ?? window.innerHeight };
+};
+```
+
+Heading 클릭도 해시를 바꾸는 대신 제목 위치로 직접 스크롤하게 했다. 따라서 스크롤의 주체가 하나로 줄었다.
+
+## 고치고 나니 깜빡였다
+
+하이라이트 표시는 맞게 따라왔지만, 클릭할 때마다 목차가 한 번 깜빡였다. 반응이 빨라 보이도록 클릭하자마자 하이라이트 표시를 옮긴 코드가 문제였다.
+
+```tsx
+setActiveId(item.id); // 클릭한 항목을 바로 강조한다.
+scrollHeadingToTop({ heading, scrollElement, offset });
+```
+
+페이지에는 `scroll-behavior: smooth`가 적용되어 있어서 클릭해도 본문은 천천히 이동한다. 클릭한 항목이 먼저 하이라이트되고, 스크롤이 시작되면 지금 위치의 제목으로 되돌아갔다가, 본문을 따라 다시 내려왔다.
+
+![클릭 직후 문서 공유하기가 강조됐다가 시작하기로 돌아간 뒤 차례로 내려오는 목차](/images/posts/260504-toc-intersection-observer-root/highlight-flicker.png)
+
+이 문제는 `setActiveId` 한 줄을 지워 해결했다. 하이라이트 표시를 바꾸는 곳도 `useScrollSpy` 하나로 줄었다.
+
+## 다시 재현해 보니
+
+위까지가 5월에 한 일이다.
+그런데 이 글을 쓰려고 이전 코드를 실행했더니, PR의 설명과 맞지 않는 점이 있었다.
+
+**하이라이트 표시는 목차를 클릭할 때만 멈추는 것이 아니었다. 클릭 없이 마우스 휠로 스크롤해도 똑같이 움직이지 않았다.**
+
+스크롤이 두 번 일어나서 생긴 문제라면, 클릭하지 않았을 때는 정상이었어야 한다.
+callback이 몇 번 호출되는지 세어 봤다. 페이지 끝까지 스크롤하는 동안 `IntersectionObserver`가 전달한 변화는 **0건**이었다. 값이 어긋난 것이 아니라, 처음부터 아무 변화도 받지 못하고 있었다.
+
+callback에 들어오는 [`rootBounds`](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserverEntry/rootBounds)로 관찰 영역의 크기를 확인했다. 화면 높이는 720px, 문서 높이는 3,518px이었다.
+
+<table>
+  <thead>
+    <tr>
+      <th>
+        <code>root</code>
+      </th>
+      <th>관찰 영역 높이</th>
+      <th>스크롤 중 전달된 변화</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>document.scrollingElement</code>
+      </td>
+      <td>2,715px</td>
+      <td>0건</td>
+    </tr>
+    <tr>
+      <td>
+        <code>null</code>
+      </td>
+      <td>476px</td>
+      <td>59건</td>
+    </tr>
+  </tbody>
+</table>
+
+`document.scrollingElement`는 보통 `<html>` 요소다. 이 요소를 root로 넘기니 지금 보이는 화면이 아니라 `<html>`의 상자, 즉 문서 전체가 기준이 됐다. 그런데 표의 높이를 계산해 보니 [Intersection Observer 명세](https://www.w3.org/TR/intersection-observer/#intersectionobserver-interface)와 Chromium의 동작이 달랐다. 명세에 따르면 아래쪽 여백도 `rootMargin`을 적용하기 전 기준 영역의 **너비**로 계산한다. 너비가 1,280px이라면 아래쪽에서 두 경우 모두 256px을 빼야 한다. 위쪽 100px까지 빼면 문서 기준으로는 3,162px, 화면 기준으로는 364px이 된다.
+
+그래서 Chromium 153에서 높이는 그대로 두고 너비만 바꿔 다시 측정했다. 기본 여백을 없앤 `body`에 높이 3,518px을 주고, 화면 높이는 720px로 고정했다. 먼저 `rootMargin: "0px"`으로 두 기준 영역의 너비가 모두 1,280px인 걸 확인한 뒤, 원래 값인 `"-100px 0px -20% 0px"`을 적용했다.
+
+결과는 표와 똑같았다. 너비를 둘 다 960px로 줄여도 관찰 영역 높이는 각각 2,715px과 476px이었다. 이 버전의 Chromium에서는 아래쪽 여백이 각 기준 영역의 **높이**를 따라갔다. 위쪽 100px을 제외하고 아래쪽에서 줄어든 높이는 문서 기준으로 703px, 화면 기준으로 144px이었다.
+
+실제 뷰어처럼 `<html>`에 `height: 100%`가 적용된 경우도 확인했다. 이때 관찰 영역은 `null`일 때와 같은 476px이었지만, 스크롤하면 `<html>`과 함께 위로 올라가 버려 전달된 변화는 역시 0건이었다. 문제는 관찰 영역의 크기보다, 기준이 제목과 함께 움직인다는 데 있었다.
+
+![문서 전체 요소를 root로 쓰면 관찰 영역이 문서 대부분을 덮고, null을 쓰면 보이는 화면 안쪽만 덮는다](/images/posts/260504-toc-intersection-observer-root/observer-root.png)
+
+스크롤하면 제목과 `<html>`이 함께 움직인다. 둘의 상대 위치가 그대로이니 교차 상태도 바뀌지 않는다.
+예를 들어 600px을 스크롤하면 제목도, 기준인 `<html>`도 동일하게 600px 올라간다. `<html>` 안에서 제목의 위치는 그대로이므로, 관찰 영역과 겹치는지 여부도 달라지지 않는다. `IntersectionObserver`는 겹침 여부가 바뀔 때만 알려 주기 때문에 callback이 실행되지 않았던 것이다. 즉 첫 Heading이 늘 관찰 영역 안에 있어 계속 하이라이트되어 있는 상태로 유지된 것이다.
+
+당시 PR에서는 증상이 "마지막 Heading에 고정되는 현상"이라고 적었다. 하지만 같은 날 남긴 메모에는 첫 Heading에 고정된다고 되어 있었고, `<html>`을 root로 넘긴 것이 원인이라는 내용도 있었다. 다시 재현한 결과도 메모와 같았다.
+Chromium, Firefox, WebKit에서 문서 길이와 Heading 수를 바꿔 봐도 마지막 Heading에 고정되지는 않았다. 도구를 바꿔 가며 고치는 동안 처음의 진단이 PR까지 이어지지 않은 것으로 보인다.
+
+## 한 줄만 바꿔도 충분했을까
+
+화면을 기준으로 관찰하려면 `root`에 `null`을 넘기면 된다. 해시를 바꾸는 코드와 두 번 스크롤하는 코드를 그대로 두고 이것만 바꿔 봤다.
+
+```tsx
+const observer = new IntersectionObserver(callback, {
+  root: isDocumentScroller(scrollElement) ? null : scrollElement,
+  rootMargin: "-100px 0px -20% 0px",
+});
+```
+
+예시에서 목차 다섯 개를 차례로 클릭하고 끝까지 스크롤해본 결과, 새로 만든 `useScrollSpy`와 같은 제목이 강조됐다.
+
+여기까지만 보면 한 줄로 충분해 보인다. 하지만 조건을 바꿔 보니 `root`가 `null`이어도 문제가 남았다.
+
+- 새로고침 없이 다른 페이지의 내용으로 바뀌면, 이전 페이지에서 모아 둔 값이 남아 하이라이트가 사라질 때가 있었다.
+- 페이지 끝으로 한 번에 이동하면, 하이라이트가 중간 Heading에 멈출 때가 있었다.
+
+PR에 적은 "모아 둔 값이 실제 화면과 어긋난다"는 설명은 이 버그의 원인은 아니었지만, 실제로 생길 수 있는 문제였다.
+
+`useScrollSpy`가 버그를 고친 이유도 다시 보였다. `IntersectionObserver`를 걷어내면서 잘못된 관찰 기준이 사라졌고, 값을 모아 두지 않고 매번 현재 위치를 읽으니 이전 값이 남을 일도 없어졌다.
+
+`getScrollBounds`에서 페이지 전체가 스크롤되는 경우를 따로 처리해, 처음부터 화면 높이를 기준으로 삼은 것도 컸다. 게다가 스크롤을 일으키는 주체와 하이라이트 표시를 바꾸는 곳이 각각 하나로 줄어 동작을 따라가기도 쉬워졌다. 원인을 잘못 적기는 했지만, 바꾼 것이 헛일은 아니었다.
+
+## 7월에 남은 버그 하나
+
+두 달 뒤 한 가지를 더 고쳤다. 마지막 섹션이 짧으면 페이지 끝까지 내려도 마지막 Heading이 화면 위쪽까지 올라오지 못한다. 이때 "보이는 제목 중 가장 위"라는 규칙대로라면 그 앞의 Heading이 하이라이트된다.
+
+![문의하기를 클릭한 결과. 5월 코드는 자주 묻는 질문을, 7월 코드는 문의하기를 강조한다](/images/posts/260504-toc-intersection-observer-root/page-end-before-after.png)
+
+그래서 스크롤이 끝에 닿으면 마지막 Heading을 하이라이트하는 예외를 넣었다. 스크롤한 거리와 보이는 영역의 높이를 더한 값이 전체 콘텐츠 높이인 [`scrollHeight`](https://developer.mozilla.org/ko/docs/Web/API/Element/scrollHeight)에 2px 이내로 가까워지면 끝에 닿았다고 봤다.
+
+```tsx
+const hasReachedScrollableEnd = ({
+  scrollTop,
+  viewportHeight,
+  scrollHeight,
+}) => {
+  // 스크롤할 내용이 없는 짧은 문서는 끝에 닿은 것으로 보지 않는다.
+  if (scrollHeight <= viewportHeight && scrollTop <= 0) {
+    return false;
+  }
+
+  // 끝에서 2px 이내면 끝에 닿은 것으로 본다.
+  return scrollTop + viewportHeight >= scrollHeight - 2;
+};
+```
+
+첫 번째 조건은 바로 이어서 추가했다. 짧은 문서는 열자마자 스크롤이 끝에 닿은 상태라, 맨 위에 있어도 마지막 Heading이 하이라이트됐기 때문이다.
+
+## 마무리
+
+**버그가 사라졌다고 원인을 맞힌 것은 아니다.**
+
+PR에 적은 원인은 그럴듯했고 수정도 통했지만, 둘은 서로 이어져 있지 않았다. 정작 맞는 원인은 같은 날 메모에 남아 있었다. PR을 올리기 전에 휠만 굴려 보거나 `rootBounds`를 한 번 찍어 봤다면, 적어 둔 원인이 맞지 않는다는 것을 알 수 있었을 것이다.
+
+**스크롤되는 요소와 화면은 다르다.**
+
+안쪽 영역이 스크롤될 때는 그 요소가 곧 내용이 보이는 창이다. 반면 페이지 전체가 스크롤될 때는 브라우저 화면이 창이고, `<html>`은 그 안에서 움직이는 긴 종이에 가깝다. 두 경우를 같은 값으로 다루려다 생긴 버그였다.
