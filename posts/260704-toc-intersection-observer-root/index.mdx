@@ -229,7 +229,11 @@ callback에 들어오는 `rootBounds`로 관찰 영역의 크기를 확인했다
   </tbody>
 </table>
 
-`document.scrollingElement`는 보통 `<html>` 요소다. 이 요소를 root로 넘기니 지금 보이는 화면이 아니라 `<html>`의 상자, 즉 문서 전체가 기준이 됐다. 문서 높이 3,518px에서 `rootMargin`으로 위쪽 100px과 아래쪽 20%를 빼면 약 2,715px로 측정값과 맞는다.
+`document.scrollingElement`는 보통 `<html>` 요소다. 이 요소를 root로 넘기니 지금 보이는 화면이 아니라 `<html>`의 상자, 즉 문서 전체가 기준이 됐다. 그런데 표의 높이를 계산해 보니 [Intersection Observer 명세](https://www.w3.org/TR/intersection-observer/#intersectionobserver-interface)와 Chromium의 동작이 달랐다. 명세에 따르면 아래쪽 여백도 `rootMargin`을 적용하기 전 기준 영역의 **너비**로 계산한다. 너비가 1,280px이라면 아래쪽에서 두 경우 모두 256px을 빼야 한다. 위쪽 100px까지 빼면 문서 기준으로는 3,162px, 화면 기준으로는 364px이 된다.
+
+그래서 Chromium 153에서 높이는 그대로 두고 너비만 바꿔 다시 측정했다. 기본 여백을 없앤 `body`에 높이 3,518px을 주고, 화면 높이는 720px로 고정했다. 먼저 `rootMargin: "0px"`으로 두 기준 영역의 너비가 모두 1,280px인 걸 확인한 뒤, 원래 값인 `"-100px 0px -20% 0px"`을 적용했다.
+
+결과는 표와 똑같았다. 너비를 둘 다 960px로 줄여도 관찰 영역 높이는 각각 2,715px과 476px이었다. 이 버전의 Chromium에서는 아래쪽 여백이 각 기준 영역의 **높이**를 따라갔다. 위쪽 100px을 제외하고 아래쪽에서 줄어든 높이는 문서 기준으로 703px, 화면 기준으로 144px이었다.
 
 실제 뷰어처럼 `<html>`에 `height: 100%`가 적용된 경우도 확인했다. 이때 관찰 영역은 `null`일 때와 같은 476px이었지만, 스크롤하면 `<html>`과 함께 위로 올라가 버려 전달된 변화는 역시 0건이었다. 문제는 관찰 영역의 크기보다, 기준이 제목과 함께 움직인다는 데 있었다.
 
